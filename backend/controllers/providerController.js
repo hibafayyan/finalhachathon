@@ -1,11 +1,8 @@
-import type { Request, Response } from 'express';
-import type { AuthenticatedRequest } from '../middleware/auth.ts';
-import { uploadDocumentFile } from '../middleware/upload.ts';
-import type { IProviderDocument } from '../models/schemas.ts';
-import { SERVICE_AREAS, SERVICE_CATEGORIES } from '../utils/constants.ts';
-import { dbStore } from '../utils/dataStore.ts';
+import { uploadDocumentFile } from '../middleware/upload.js';
+import { SERVICE_AREAS, SERVICE_CATEGORIES } from '../utils/constants.js';
+import { dbStore } from '../utils/dataStore.js';
 
-export async function listVerifiedProviders(req: Request, res: Response): Promise<void> {
+export async function listVerifiedProviders(req, res) {
   const category = typeof req.query.category === 'string' ? req.query.category : undefined;
   const area = typeof req.query.area === 'string' ? req.query.area : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
@@ -20,7 +17,7 @@ export async function listVerifiedProviders(req: Request, res: Response): Promis
   res.json({ providers });
 }
 
-export async function getMyProviderProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getMyProviderProfile(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -30,10 +27,7 @@ export async function getMyProviderProfile(req: AuthenticatedRequest, res: Respo
   res.json({ profile });
 }
 
-export async function submitProviderApplication(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function submitProviderApplication(req, res) {
   try {
     if (!req.user) {
       res.status(401).json({ error: 'Authentication required.' });
@@ -51,11 +45,11 @@ export async function submitProviderApplication(
       res.status(400).json({ error: 'Full name is required.' });
       return;
     }
-    if (!SERVICE_CATEGORIES.includes(category as (typeof SERVICE_CATEGORIES)[number])) {
+    if (!SERVICE_CATEGORIES.includes(category)) {
       res.status(400).json({ error: 'Please select a valid service category.' });
       return;
     }
-    if (!SERVICE_AREAS.includes(area as (typeof SERVICE_AREAS)[number])) {
+    if (!SERVICE_AREAS.includes(area)) {
       res.status(400).json({ error: 'Please select a valid service area.' });
       return;
     }
@@ -69,8 +63,8 @@ export async function submitProviderApplication(
     }
 
     const existing = await dbStore.findProviderByUserId(req.user.userId);
-    const files = (req.files as Express.Multer.File[] | undefined) || [];
-    const uploadedDocs: IProviderDocument[] = [];
+    const files = req.files || [];
+    const uploadedDocs = [];
 
     for (let i = 0; i < files.length; i += 1) {
       const file = files[i];

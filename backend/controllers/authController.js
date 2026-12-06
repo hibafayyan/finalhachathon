@@ -1,30 +1,20 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import type { Request, Response } from 'express';
-import { isMongoConnected } from '../config/db.ts';
-import { env } from '../config/env.ts';
-import { signToken, type AuthenticatedRequest } from '../middleware/auth.ts';
-import type { UserRole } from '../models/schemas.ts';
-import { SERVICE_AREAS } from '../utils/constants.ts';
-import { dbStore } from '../utils/dataStore.ts';
+import { isMongoConnected } from '../config/db.js';
+import { env } from '../config/env.js';
+import { signToken } from '../middleware/auth.js';
+import { SERVICE_AREAS } from '../utils/constants.js';
+import { dbStore } from '../utils/dataStore.js';
 
 // Hash both values with SHA-256 before timingSafeEqual so length never leaks via timing
-function timingSafeMatch(a: string, b: string): boolean {
+function timingSafeMatch(a, b) {
   const hashA = crypto.createHash('sha256').update(a).digest();
   const hashB = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-function sanitizeUser(user: {
-  _id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  phone?: string;
-  area?: string;
-  walletBalance?: number;
-}) {
-  const resolvedRole: UserRole = ['customer', 'provider', 'admin'].includes(user.role)
+function sanitizeUser(user) {
+  const resolvedRole = ['customer', 'provider', 'admin'].includes(user.role)
     ? user.role
     : 'customer';
   return {
@@ -38,7 +28,7 @@ function sanitizeUser(user: {
   };
 }
 
-export async function getBootstrapStatus(_req: Request, res: Response): Promise<void> {
+export async function getBootstrapStatus(_req, res) {
   try {
     const adminCount = await dbStore.countAdmins();
     res.json({
@@ -53,7 +43,7 @@ export async function getBootstrapStatus(_req: Request, res: Response): Promise<
   }
 }
 
-export async function bootstrapAdmin(req: Request, res: Response): Promise<void> {
+export async function bootstrapAdmin(req, res) {
   try {
     if (env.adminInviteCode) {
       res.status(403).json({
@@ -117,12 +107,12 @@ export async function bootstrapAdmin(req: Request, res: Response): Promise<void>
 }
 
 // Ordinary signup: strictly restricted to 'customer' or 'provider'
-export async function register(req: Request, res: Response): Promise<void> {
+export async function register(req, res) {
   try {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const role = req.body?.role as UserRole;
+    const role = req.body?.role;
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
     const area = typeof req.body?.area === 'string' && SERVICE_AREAS.includes(req.body.area)
       ? req.body.area
@@ -201,7 +191,7 @@ export async function register(req: Request, res: Response): Promise<void> {
 }
 
 // Dedicated Admin Signup validated strictly against server ADMIN_INVITE_CODE
-export async function adminSignup(req: Request, res: Response): Promise<void> {
+export async function adminSignup(req, res) {
   try {
     if (!env.adminInviteCode) {
       res.status(400).json({
@@ -272,7 +262,7 @@ export async function adminSignup(req: Request, res: Response): Promise<void> {
   }
 }
 
-export async function login(req: Request, res: Response): Promise<void> {
+export async function login(req, res) {
   try {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -316,7 +306,7 @@ export async function login(req: Request, res: Response): Promise<void> {
 }
 
 // Dedicated Admin Login verifying both credentials and admin role
-export async function adminLogin(req: Request, res: Response): Promise<void> {
+export async function adminLogin(req, res) {
   try {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -360,7 +350,7 @@ export async function adminLogin(req: Request, res: Response): Promise<void> {
 }
 
 // Scoped demo session helper for Customer & Provider testing (never issues Admin tokens)
-export async function createDemoSession(req: Request, res: Response): Promise<void> {
+export async function createDemoSession(req, res) {
   try {
     if (env.nodeEnv === 'production' && isMongoConnected()) {
       res.status(403).json({ error: 'Demo quick-login is disabled in production database mode.' });
@@ -440,7 +430,7 @@ export async function createDemoSession(req: Request, res: Response): Promise<vo
   }
 }
 
-export async function getMe(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getMe(req, res) {
   try {
     if (!req.user) {
       res.status(401).json({ error: 'Not authenticated.' });

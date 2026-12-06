@@ -1,0 +1,30 @@
+{
+  "name": "sahulat-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --host 0.0.0.0",
+    "lint": "node -e \"import('child_process').then(cp => { cp.execFileSync(process.execPath, ['--check', 'vite.config.js'], {stdio:'inherit'}); cp.execFileSync(process.execPath, ['--check', 'src/services/api.js'], {stdio:'inherit'}); cp.execFileSync(process.execPath, ['--check', 'src/hooks/useSmartPolling.js'], {stdio:'inherit'}); cp.execFileSync(process.execPath, ['--check', 'src/utils/types.js'], {stdio:'inherit'}); })\""
+  },
+  "dependencies": {
+    "axios": "^1.22.0",
+    "jsqr": "^1.4.0",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "react-hook-form": "^7.93.0",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "autoprefixer": "^10.4.21",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.3.0"
+  }
+}

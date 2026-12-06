@@ -1,7 +1,8 @@
 import cors from 'cors';
-import express, { type NextFunction, type Request, type Response } from 'express';
-import { env } from './config/env.ts';
-import { apiRouter } from './routes/apiRoutes.ts';
+import express from 'express';
+import { connectDatabase, isMongoConnected } from './config/db.js';
+import { env } from './config/env.js';
+import { apiRouter } from './routes/apiRoutes.js';
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:3000',
@@ -14,8 +15,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://ais-pre-g3s4el5adqsimbkhpcm7q2-803869697324.asia-southeast1.run.app',
 ];
 
-function buildAllowedOrigins(): Set<string> {
-  const allowed = new Set<string>(DEFAULT_ALLOWED_ORIGINS);
+function buildAllowedOrigins() {
+  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
   const appUrl = process.env.APP_URL?.trim().replace(/\/$/, '');
   if (appUrl) {
     allowed.add(appUrl);
@@ -25,6 +26,9 @@ function buildAllowedOrigins(): Set<string> {
     } else if (appUrl.includes('://ais-pre-')) {
       allowed.add(appUrl.replace('://ais-pre-', '://ais-dev-'));
     }
+  }
+  if (env.frontendUrl) {
+    allowed.add(env.frontendUrl);
   }
   if (env.corsOrigin) {
     for (const item of env.corsOrigin.split(',')) {
@@ -73,10 +77,18 @@ export function createExpressApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));
 
+  // Ensure MongoDB connection is established on serverless cold starts before API handlers execute
+  app.use('/api', async (_req, _res, next) => {
+    if (env.mongoUri && !isMongoConnected()) {
+      await connectDatabase();
+    }
+    next();
+  });
+
   app.use('/api', apiRouter);
 
   // Centralized error handler (including Multer upload, Mongoose, and database timeout errors)
-  app.use((err: Error & { name?: string; code?: string | number }, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err, _req, res, _next) => {
     if (res.headersSent) return;
 
     const msg = err?.message || 'An unexpected server error occurred.';
@@ -104,4 +116,16 @@ export function createExpressApp() {
   });
 
   return app;
+}
+
+export function serveFrontendDist(app, distDir, fsModule, pathModule) {
+  app.use(express.static(distDir));
+  app.get('*', (_req, res) => {
+    const indexPath = pathModule.resolve(distDir, 'index.html');
+    if (fsModule.existsSync(indexPath)) {
+      res.sendFile(indexPath);
+    } else {
+      res.status(404).send('Build output not found.');
+    }
+  });
 }

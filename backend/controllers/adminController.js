@@ -1,10 +1,7 @@
-import type { Response } from 'express';
-import type { AuthenticatedRequest } from '../middleware/auth.ts';
-import type { BookingStatus, UserRole, VerificationStatus } from '../models/schemas.ts';
-import { BOOKING_STATUSES } from '../utils/constants.ts';
-import { dbStore } from '../utils/dataStore.ts';
+import { BOOKING_STATUSES } from '../utils/constants.js';
+import { dbStore } from '../utils/dataStore.js';
 
-export async function getAdminAnalytics(_req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getAdminAnalytics(_req, res) {
   const [bookings, providers, receipts, users, reviews] = await Promise.all([
     dbStore.listBookings(),
     dbStore.listProviders(),
@@ -13,11 +10,11 @@ export async function getAdminAnalytics(_req: AuthenticatedRequest, res: Respons
     dbStore.listReviews(),
   ]);
 
-  const byStatus: Record<string, number> = {};
+  const byStatus = {};
   for (const st of BOOKING_STATUSES) byStatus[st] = 0;
 
-  const byCategory: Record<string, number> = {};
-  const byArea: Record<string, number> = {};
+  const byCategory = {};
+  const byArea = {};
 
   for (const b of bookings) {
     byStatus[b.status] = (byStatus[b.status] || 0) + 1;
@@ -62,12 +59,11 @@ export async function getAdminAnalytics(_req: AuthenticatedRequest, res: Respons
   });
 }
 
-export async function getAdminUsers(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getAdminUsers(req, res) {
   const roleParam = typeof req.query.role === 'string' ? req.query.role : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
-  const validRoles: UserRole[] = ['customer', 'provider', 'admin'];
-  const role =
-    roleParam && validRoles.includes(roleParam as UserRole) ? (roleParam as UserRole) : undefined;
+  const validRoles = ['customer', 'provider', 'admin'];
+  const role = roleParam && validRoles.includes(roleParam) ? roleParam : undefined;
 
   const [users, bookings] = await Promise.all([
     dbStore.listUsers({ role, search }),
@@ -96,10 +92,7 @@ export async function getAdminUsers(req: AuthenticatedRequest, res: Response): P
   res.json({ users: sanitized });
 }
 
-export async function toggleAdminUserStatus(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function toggleAdminUserStatus(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -138,24 +131,19 @@ export async function toggleAdminUserStatus(
   });
 }
 
-export async function getAdminProviders(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getAdminProviders(req, res) {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
 
-  const validStatuses: VerificationStatus[] = ['unsubmitted', 'pending', 'verified', 'rejected'];
+  const validStatuses = ['unsubmitted', 'pending', 'verified', 'rejected'];
   const verificationStatus =
-    status && validStatuses.includes(status as VerificationStatus)
-      ? (status as VerificationStatus)
-      : undefined;
+    status && validStatuses.includes(status) ? status : undefined;
 
   const providers = await dbStore.listProviders({ verificationStatus, search });
   res.json({ providers });
 }
 
-export async function reviewProviderApplication(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function reviewProviderApplication(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -204,16 +192,14 @@ export async function reviewProviderApplication(
   res.json({ provider: updated });
 }
 
-export async function getAdminBookings(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getAdminBookings(req, res) {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const category = typeof req.query.category === 'string' ? req.query.category : undefined;
   const area = typeof req.query.area === 'string' ? req.query.area : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
 
   const validStatus =
-    status && BOOKING_STATUSES.includes(status as BookingStatus)
-      ? (status as BookingStatus)
-      : undefined;
+    status && BOOKING_STATUSES.includes(status) ? status : undefined;
 
   const rawBookings = await dbStore.listBookings({
     status: validStatus,
@@ -224,7 +210,7 @@ export async function getAdminBookings(req: AuthenticatedRequest, res: Response)
 
   const uniqueCustomerIds = Array.from(new Set(rawBookings.map((b) => b.customerId).filter(Boolean)));
   const userEntries = await Promise.all(
-    uniqueCustomerIds.map(async (id) => [id, await dbStore.findUserById(id)] as const)
+    uniqueCustomerIds.map(async (id) => [id, await dbStore.findUserById(id)])
   );
   const userMap = new Map(userEntries);
 
@@ -240,12 +226,12 @@ export async function getAdminBookings(req: AuthenticatedRequest, res: Response)
   res.json({ bookings });
 }
 
-export async function getAdminReviews(_req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getAdminReviews(_req, res) {
   const reviews = await dbStore.listReviews();
   res.json({ reviews });
 }
 
-export async function deleteAdminReview(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function deleteAdminReview(req, res) {
   const removed = await dbStore.deleteReview(req.params.id);
   if (!removed) {
     res.status(404).json({ error: 'Review not found.' });

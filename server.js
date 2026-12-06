@@ -1,16 +1,14 @@
-import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
-import { createExpressApp } from './backend/app.ts';
-import { connectDatabase } from './backend/config/db.ts';
-import { env, logEnvStatus } from './backend/config/env.ts';
+import { createExpressApp, serveFrontendDist } from './backend/app.js';
+import { connectDatabase } from './backend/config/db.js';
+import { env, logEnvStatus } from './backend/config/env.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function resolveServerPort(): number {
+function resolveServerPort() {
   const portFlagIndex = process.argv.findIndex((arg) => arg === '--port');
   if (portFlagIndex !== -1 && process.argv[portFlagIndex + 1]) {
     const parsed = Number(process.argv[portFlagIndex + 1]);
@@ -35,22 +33,19 @@ async function startServer() {
   const port = resolveServerPort();
 
   if (env.nodeEnv !== 'production') {
+    const { createServer: createViteServer } = await import(
+      './frontend/node_modules/vite/dist/node/index.js'
+    );
     const vite = await createViteServer({
+      configFile: path.resolve(__dirname, 'frontend/vite.config.js'),
+      root: path.resolve(__dirname, 'frontend'),
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      const indexPath = path.resolve(distDir, 'index.html');
-      if (fs.existsSync(indexPath)) {
-        res.sendFile(indexPath);
-      } else {
-        res.status(404).send('Build output not found.');
-      }
-    });
+    const distDir = path.resolve(__dirname, 'frontend/dist');
+    serveFrontendDist(app, distDir, fs, path);
   }
 
   const server = app.listen(port, '0.0.0.0', () => {

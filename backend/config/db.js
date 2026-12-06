@@ -1,10 +1,12 @@
 import mongoose from 'mongoose';
-import { env } from './env.ts';
+import { env } from './env.js';
 
 let mongoConnected = false;
 let listenersAttached = false;
+let inFlightConnectPromise = null;
+let lastFailedConnectAt = 0;
 
-function attachConnectionListeners(): void {
+function attachConnectionListeners() {
   if (listenersAttached) return;
   listenersAttached = true;
 
@@ -28,44 +30,59 @@ function attachConnectionListeners(): void {
   });
 }
 
-export async function connectDatabase(): Promise<'mongodb' | 'memory'> {
+export async function connectDatabase() {
   if (!env.mongoUri) {
     mongoConnected = false;
     return 'memory';
   }
 
-  attachConnectionListeners();
+  if (mongoose.connection.readyState === 1) {
+    mongoConnected = true;
+    return 'mongodb';
+  }
 
-  try {
-    await mongoose.connect(env.mongoUri, {
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
-      socketTimeoutMS: 10000,
-      maxPoolSize: 10,
-    });
-    mongoConnected = mongoose.connection.readyState === 1;
-    return mongoConnected ? 'mongodb' : 'memory';
-  } catch (error) {
-    console.error(
-      'MongoDB connection failed, falling back to in-memory store:',
-      error instanceof Error ? error.message : error
-    );
-    mongoConnected = false;
+  if (inFlightConnectPromise) {
+    return inFlightConnectPromise;
+  }
+
+  if (lastFailedConnectAt && Date.now() - lastFailedConnectAt < 15000) {
     return 'memory';
   }
+
+  attachConnectionListeners();
+
+  inFlightConnectPromise = (async () => {
+    try {
+      await mongoose.connect(env.mongoUri, {
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        socketTimeoutMS: 10000,
+        maxPoolSize: 10,
+      });
+      mongoConnected = mongoose.connection.readyState === 1;
+      lastFailedConnectAt = 0;
+      return mongoConnected ? 'mongodb' : 'memory';
+    } catch (error) {
+      console.error(
+        'MongoDB connection failed, falling back to in-memory store:',
+        error instanceof Error ? error.message : error
+      );
+      mongoConnected = false;
+      lastFailedConnectAt = Date.now();
+      return 'memory';
+    } finally {
+      inFlightConnectPromise = null;
+    }
+  })();
+
+  return inFlightConnectPromise;
 }
 
-export function isMongoConnected(): boolean {
+export function isMongoConnected() {
   return mongoConnected && mongoose.connection.readyState === 1;
 }
 
-export async function checkDatabaseHealth(): Promise<{
-  mode: 'mongodb' | 'in-memory-preview';
-  connected: boolean;
-  readyState: number;
-  latencyMs: number | null;
-  error?: string;
-}> {
+export async function checkDatabaseHealth() {
   if (!env.mongoUri) {
     return {
       mode: 'in-memory-preview',
@@ -89,7 +106,7 @@ export async function checkDatabaseHealth(): Promise<{
   try {
     await Promise.race([
       mongoose.connection.db.admin().ping(),
-      new Promise<never>((_, reject) => {
+      new Promise((_, reject) => {
         setTimeout(() => reject(new Error('MongoDB ping timed out after 4000ms.')), 4000);
       }),
     ]);

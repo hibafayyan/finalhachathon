@@ -1,20 +1,15 @@
-import type { Response } from 'express';
-import type { AuthenticatedRequest } from '../middleware/auth.ts';
-import type { BookingStatus } from '../models/schemas.ts';
 import {
   ALLOWED_STATUS_TRANSITIONS,
   BOOKING_STATUSES,
   SERVICE_AREAS,
   SERVICE_CATEGORIES,
-} from '../utils/constants.ts';
-import { dbStore } from '../utils/dataStore.ts';
+} from '../utils/constants.js';
+import { dbStore } from '../utils/dataStore.js';
 
-async function attachCustomerContacts<T extends { customerId: string }>(
-  items: T[]
-): Promise<Array<T & { customerPhone?: string; customerEmail?: string }>> {
+async function attachCustomerContacts(items) {
   const uniqueCustomerIds = Array.from(new Set(items.map((item) => item.customerId).filter(Boolean)));
   const userEntries = await Promise.all(
-    uniqueCustomerIds.map(async (id) => [id, await dbStore.findUserById(id)] as const)
+    uniqueCustomerIds.map(async (id) => [id, await dbStore.findUserById(id)])
   );
   const userMap = new Map(userEntries);
   return items.map((item) => {
@@ -27,7 +22,7 @@ async function attachCustomerContacts<T extends { customerId: string }>(
   });
 }
 
-function extractTrackingNumberFromQrInput(rawInput: string): string | null {
+function extractTrackingNumberFromQrInput(rawInput) {
   const trimmed = rawInput.trim().toUpperCase();
   if (!trimmed || trimmed.length > 120) return null;
 
@@ -40,7 +35,7 @@ function extractTrackingNumberFromQrInput(rawInput: string): string | null {
   return null;
 }
 
-export async function createBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function createBooking(req, res) {
   try {
     if (!req.user) {
       res.status(401).json({ error: 'Authentication required.' });
@@ -58,11 +53,11 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
         ? req.body.preferredProviderUserId.trim()
         : '';
 
-    if (!SERVICE_CATEGORIES.includes(category as (typeof SERVICE_CATEGORIES)[number])) {
+    if (!SERVICE_CATEGORIES.includes(category)) {
       res.status(400).json({ error: 'Please select a valid service category.' });
       return;
     }
-    if (!SERVICE_AREAS.includes(area as (typeof SERVICE_AREAS)[number])) {
+    if (!SERVICE_AREAS.includes(area)) {
       res.status(400).json({ error: 'Please select a valid service area.' });
       return;
     }
@@ -83,8 +78,8 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
       return;
     }
 
-    let assignedProviderId: string | undefined;
-    let assignedProviderName: string | undefined;
+    let assignedProviderId;
+    let assignedProviderName;
 
     if (preferredProviderUserId) {
       const providerProfile = await dbStore.findProviderByUserId(preferredProviderUserId);
@@ -156,7 +151,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
   }
 }
 
-export async function listMyBookings(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function listMyBookings(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -167,11 +162,9 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
 
   const validStatus =
-    status && BOOKING_STATUSES.includes(status as BookingStatus)
-      ? (status as BookingStatus)
-      : undefined;
+    status && BOOKING_STATUSES.includes(status) ? status : undefined;
 
-  const filter: Parameters<typeof dbStore.listBookings>[0] = {
+  const filter = {
     status: validStatus,
     since,
     search,
@@ -191,10 +184,7 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
   });
 }
 
-export async function listAvailableJobsForProvider(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function listAvailableJobsForProvider(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -224,8 +214,8 @@ export async function listAvailableJobsForProvider(
   const combinedMap = new Map(openJobs.map((j) => [j._id, j]));
   for (const dj of directJobs) combinedMap.set(dj._id, dj);
 
-  const jobs = Array.from(combinedMap.values()).sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt)
+  const jobs = Array.from(combinedMap.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
   res.json({
@@ -236,7 +226,7 @@ export async function listAvailableJobsForProvider(
   });
 }
 
-export async function getBookingById(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getBookingById(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -262,7 +252,7 @@ export async function getBookingById(req: AuthenticatedRequest, res: Response): 
   res.json({ booking: enriched, review });
 }
 
-export async function verifyBookingQr(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function verifyBookingQr(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -339,7 +329,7 @@ export async function verifyBookingQr(req: AuthenticatedRequest, res: Response):
   });
 }
 
-export async function submitBookingReview(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function submitBookingReview(req, res) {
   try {
     if (!req.user) {
       res.status(401).json({ error: 'Authentication required.' });
@@ -412,17 +402,14 @@ export async function submitBookingReview(req: AuthenticatedRequest, res: Respon
   }
 }
 
-export async function updateBookingStatus(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function updateBookingStatus(req, res) {
   try {
     if (!req.user) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
 
-    const nextStatus = req.body?.status as BookingStatus;
+    const nextStatus = req.body?.status;
     const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 250) : '';
 
     if (!BOOKING_STATUSES.includes(nextStatus)) {
@@ -453,7 +440,7 @@ export async function updateBookingStatus(
       return;
     }
 
-    let assignProvider: { providerId: string; providerName: string } | undefined;
+    let assignProvider;
 
     if (req.user.role === 'customer') {
       if (booking.customerId !== req.user.userId) {

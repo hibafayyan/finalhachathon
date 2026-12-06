@@ -1,8 +1,6 @@
-import type { Response } from 'express';
-import type { AuthenticatedRequest } from '../middleware/auth.ts';
-import { dbStore } from '../utils/dataStore.ts';
+import { dbStore } from '../utils/dataStore.js';
 
-export async function getNotifications(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getNotifications(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -20,10 +18,7 @@ export async function getNotifications(req: AuthenticatedRequest, res: Response)
   });
 }
 
-export async function markNotificationAsRead(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function markNotificationAsRead(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -38,10 +33,7 @@ export async function markNotificationAsRead(
   res.json({ notification: updated });
 }
 
-export async function markAllNotificationsAsRead(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function markAllNotificationsAsRead(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;

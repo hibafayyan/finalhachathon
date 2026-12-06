@@ -1,5 +1,5 @@
-import { Router, type NextFunction, type Request, type Response } from 'express';
-import { checkDatabaseHealth } from '../config/db.ts';
+import { Router } from 'express';
+import { checkDatabaseHealth } from '../config/db.js';
 import {
   deleteAdminReview,
   getAdminAnalytics,
@@ -9,7 +9,7 @@ import {
   getAdminUsers,
   reviewProviderApplication,
   toggleAdminUserStatus,
-} from '../controllers/adminController.ts';
+} from '../controllers/adminController.js';
 import {
   adminLogin,
   adminSignup,
@@ -19,7 +19,7 @@ import {
   getMe,
   login,
   register,
-} from '../controllers/authController.ts';
+} from '../controllers/authController.js';
 import {
   createBooking,
   getBookingById,
@@ -28,30 +28,28 @@ import {
   submitBookingReview,
   updateBookingStatus,
   verifyBookingQr,
-} from '../controllers/bookingController.ts';
+} from '../controllers/bookingController.js';
 import {
   getNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
-} from '../controllers/notificationController.ts';
+} from '../controllers/notificationController.js';
 import {
   getMyProviderProfile,
   listVerifiedProviders,
   submitProviderApplication,
-} from '../controllers/providerController.ts';
+} from '../controllers/providerController.js';
 import {
   getWallet,
   payBookingWithWallet,
   topUpSimulatedWallet,
-} from '../controllers/walletController.ts';
-import { authenticate, authorize } from '../middleware/auth.ts';
-import { serveMemoryUpload, uploadMiddleware } from '../middleware/upload.ts';
-import { SERVICE_AREAS, SERVICE_CATEGORIES } from '../utils/constants.ts';
+} from '../controllers/walletController.js';
+import { authenticate, authorize } from '../middleware/auth.js';
+import { serveMemoryUpload, uploadMiddleware } from '../middleware/upload.js';
+import { SERVICE_AREAS, SERVICE_CATEGORIES } from '../utils/constants.js';
 
-function asyncHandler(
-  fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>
-) {
-  return (req: Request, res: Response, next: NextFunction): void => {
+function asyncHandler(fn) {
+  return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next);
   };
 }

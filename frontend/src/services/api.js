@@ -3,8 +3,11 @@ import axios from 'axios';
 const LOCALHOST_API_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/api)?$/i;
 
 function resolveApiBaseUrl() {
-  const raw = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
-  if (!raw || raw === '/api') {
+  const configured = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '')
+    .trim()
+    .replace(/\/$/, '');
+
+  if (!configured || configured === '/api') {
     return { baseURL: '/api', ignoredLocalhostUrl: null };
   }
 
@@ -14,17 +17,17 @@ function resolveApiBaseUrl() {
     window.location.hostname !== 'localhost' &&
     window.location.hostname !== '127.0.0.1';
 
-  // Localhost URLs in VITE_API_BASE_URL cannot be reached from a hosted browser;
+  // Localhost URLs cannot be reached from a hosted browser;
   // route to the co-hosted /api endpoint unless a publicly reachable backend URL is configured.
-  if (isRemoteHost && LOCALHOST_API_PATTERN.test(raw)) {
+  if (isRemoteHost && LOCALHOST_API_PATTERN.test(configured)) {
     console.warn(
-      `[Sahulat] Ignoring localhost VITE_API_BASE_URL (${raw}) on remote host ${window.location.origin}; using co-hosted /api endpoint.`
+      `[Sahulat] Ignoring localhost VITE_API_URL (${configured}) on remote host ${window.location.origin}; using co-hosted /api endpoint.`
     );
-    return { baseURL: '/api', ignoredLocalhostUrl: raw };
+    return { baseURL: '/api', ignoredLocalhostUrl: configured };
   }
 
   return {
-    baseURL: raw.endsWith('/api') ? raw : `${raw}/api`,
+    baseURL: configured.endsWith('/api') ? configured : `${configured}/api`,
     ignoredLocalhostUrl: null,
   };
 }
@@ -75,13 +78,13 @@ export function extractApiError(error) {
         return 'Access denied (HTTP 403): you do not have permission to access this resource or booking.';
       }
       if (error.response.status === 404) {
-        return `API endpoint not found at ${API_BASE_URL} (HTTP 404). If the frontend is deployed separately from the backend, set VITE_API_BASE_URL to your deployed backend URL (ending in /api).`;
+        return `API endpoint not found at ${API_BASE_URL} (HTTP 404). If the frontend is deployed separately from the backend, set VITE_API_URL to your deployed backend URL (ending in /api).`;
       }
       return error.message || `API request failed (HTTP ${error.response.status}).`;
     }
 
     if (ignoredLocalhostUrl) {
-      return `Unable to reach the co-hosted API server (${API_BASE_URL}), and ${ignoredLocalhostUrl} cannot be reached from this hosted browser. Ensure the backend is running on this host or set VITE_API_BASE_URL to your publicly deployed backend URL.`;
+      return `Unable to reach the co-hosted API server (${API_BASE_URL}), and ${ignoredLocalhostUrl} cannot be reached from this hosted browser. Ensure the backend is running on this host or set VITE_API_URL to your publicly deployed backend URL.`;
     }
 
     return `Unable to reach the API server (${API_BASE_URL}). Check that the backend server is running, your session is active, and CORS allows this origin.`;

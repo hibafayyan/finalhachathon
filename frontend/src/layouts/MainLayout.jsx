@@ -34,8 +34,8 @@ export function MainLayout({ children }) {
         for (const incoming of res.data.notifications) {
           merged.set(incoming._id, incoming);
         }
-        return Array.from(merged.values()).sort((a, b) =>
-          b.createdAt.localeCompare(a.createdAt)
+        return Array.from(merged.values()).sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
       });
     }

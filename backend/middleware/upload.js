@@ -1,8 +1,7 @@
 import crypto from 'crypto';
 import { v2 as cloudinary } from 'cloudinary';
-import type { Request, Response } from 'express';
 import multer from 'multer';
-import { env, isCloudinaryConfigured } from '../config/env.ts';
+import { env, isCloudinaryConfigured } from '../config/env.js';
 
 if (isCloudinaryConfigured) {
   cloudinary.config({
@@ -34,23 +33,14 @@ export const uploadMiddleware = multer({
   },
 });
 
-interface StoredMemoryFile {
-  buffer: Buffer;
-  mimeType: string;
-  originalName: string;
-  createdAt: number;
-}
-
 // Safe in-memory document store used only when Cloudinary credentials are not set yet
-const memoryUploads = new Map<string, StoredMemoryFile>();
+const memoryUploads = new Map();
 
-export async function uploadDocumentFile(
-  file: Express.Multer.File
-): Promise<{ url: string; publicId: string; mimeType: string; originalName: string }> {
+export async function uploadDocumentFile(file) {
   const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
 
   if (isCloudinaryConfigured) {
-    const result = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
+    const result = await new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         {
           folder: 'sahulat/provider-documents',
@@ -92,7 +82,7 @@ export async function uploadDocumentFile(
   };
 }
 
-export function serveMemoryUpload(req: Request, res: Response): void {
+export function serveMemoryUpload(req, res) {
   const { fileId } = req.params;
   if (!/^[0-9a-f-]{36}$/i.test(fileId)) {
     res.status(400).json({ error: 'Invalid document ID.' });

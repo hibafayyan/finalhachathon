@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 
 const backendEnvPath = path.resolve(__dirname, '../.env');
 const rootEnvPath = path.resolve(process.cwd(), '.env');
-const loadedEnvFiles: string[] = [];
+const loadedEnvFiles = [];
 
 for (const candidatePath of Array.from(new Set([backendEnvPath, rootEnvPath]))) {
   if (fs.existsSync(candidatePath)) {
@@ -23,7 +23,7 @@ for (const candidatePath of Array.from(new Set([backendEnvPath, rootEnvPath]))) 
 const ephemeralJwtSecret = crypto.randomBytes(32).toString('hex');
 
 export const env = {
-  port: Number(process.env.PORT) || 3000,
+  port: Number(process.env.PORT) || 5000,
   nodeEnv: process.env.NODE_ENV || 'development',
   mongoUri: process.env.MONGODB_URI?.trim() || '',
   jwtSecret: process.env.JWT_SECRET?.trim() || ephemeralJwtSecret,
@@ -34,6 +34,7 @@ export const env = {
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY?.trim() || '',
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET?.trim() || '',
   corsOrigin: process.env.CORS_ORIGIN?.trim() || '',
+  frontendUrl: process.env.FRONTEND_URL?.trim().replace(/\/$/, '') || '',
   appUrl: process.env.APP_URL?.trim().replace(/\/$/, '') || '',
   loadedEnvFiles,
 };
@@ -42,14 +43,10 @@ export const isCloudinaryConfigured = Boolean(
   env.cloudinaryCloudName && env.cloudinaryApiKey && env.cloudinaryApiSecret
 );
 
-export function getEnvValidationReport(): {
-  missingRequired: string[];
-  missingOptional: string[];
-  warnings: string[];
-} {
-  const missingRequired: string[] = [];
-  const missingOptional: string[] = [];
-  const warnings: string[] = [];
+export function getEnvValidationReport() {
+  const missingRequired = [];
+  const missingOptional = [];
+  const warnings = [];
 
   if (!env.mongoUri) {
     missingRequired.push('MONGODB_URI');
@@ -85,7 +82,7 @@ export function getEnvValidationReport(): {
   return { missingRequired, missingOptional, warnings };
 }
 
-export function logEnvStatus(): void {
+export function logEnvStatus() {
   const report = getEnvValidationReport();
   const sources =
     env.loadedEnvFiles.length > 0 ? env.loadedEnvFiles.join(', ') : 'process environment / runtime Secrets only';

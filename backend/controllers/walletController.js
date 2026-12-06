@@ -1,12 +1,10 @@
 import crypto from 'crypto';
-import type { Response } from 'express';
-import type { AuthenticatedRequest } from '../middleware/auth.ts';
-import { dbStore } from '../utils/dataStore.ts';
+import { dbStore } from '../utils/dataStore.js';
 
 // In-process lock map to prevent concurrent duplicate requests with the same idempotency key
-const inFlightPayments = new Set<string>();
+const inFlightPayments = new Set();
 
-export async function getWallet(req: AuthenticatedRequest, res: Response): Promise<void> {
+export async function getWallet(req, res) {
   if (!req.user) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -21,10 +19,7 @@ export async function getWallet(req: AuthenticatedRequest, res: Response): Promi
   });
 }
 
-export async function topUpSimulatedWallet(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function topUpSimulatedWallet(req, res) {
   try {
     if (!req.user) {
       res.status(401).json({ error: 'Authentication required.' });
@@ -69,10 +64,7 @@ export async function topUpSimulatedWallet(
   }
 }
 
-export async function payBookingWithWallet(
-  req: AuthenticatedRequest,
-  res: Response
-): Promise<void> {
+export async function payBookingWithWallet(req, res) {
   let lockKey = '';
   try {
     if (!req.user) {

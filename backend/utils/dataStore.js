@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import { isMongoConnected } from '../config/db.ts';
+import { isMongoConnected } from '../config/db.js';
 import {
   BookingModel,
   NotificationModel,
@@ -9,48 +9,25 @@ import {
   ReviewModel,
   UserModel,
   WalletTransactionModel,
-  type BookingStatus,
-  type IBooking,
-  type INotification,
-  type IPaymentReceipt,
-  type IProviderProfile,
-  type IReview,
-  type IStatusHistoryEntry,
-  type IUser,
-  type IWalletTransaction,
-  type UserRole,
-  type VerificationStatus,
-} from '../models/schemas.ts';
-import { formatReceiptNumber, formatTrackingNumber } from './constants.ts';
+} from '../models/schemas.js';
+import { formatReceiptNumber, formatTrackingNumber } from './constants.js';
 
-interface MemoryDatabase {
-  users: IUser[];
-  providers: IProviderProfile[];
-  bookings: IBooking[];
-  notifications: INotification[];
-  receipts: IPaymentReceipt[];
-  transactions: IWalletTransaction[];
-  reviews: IReview[];
-  bookingSeq: number;
-  receiptSeq: number;
-}
-
-function nowIso(offsetMinutes = 0): string {
+function nowIso(offsetMinutes = 0) {
   return new Date(Date.now() + offsetMinutes * 60_000).toISOString();
 }
 
-function clone<T>(value: T): T {
+function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-function createSeededMemoryDb(): MemoryDatabase {
+function createSeededMemoryDb() {
   const demoCustomerId = 'usr_demo_customer';
   const demoProvider1Id = 'usr_demo_provider_1';
   const provider2Id = 'usr_provider_2';
   const provider3Id = 'usr_provider_3';
   const pendingProviderId = 'usr_provider_pending';
 
-  const users: IUser[] = [
+  const users = [
     {
       _id: demoCustomerId,
       name: 'Zainab Tariq',
@@ -113,7 +90,7 @@ function createSeededMemoryDb(): MemoryDatabase {
     },
   ];
 
-  const providers: IProviderProfile[] = [
+  const providers = [
     {
       _id: 'prv_1',
       userId: demoProvider1Id,
@@ -227,7 +204,7 @@ function createSeededMemoryDb(): MemoryDatabase {
     },
   ];
 
-  const bookings: IBooking[] = [
+  const bookings = [
     {
       _id: 'bkg_1',
       trackingNumber: 'SH-2026-0001',
@@ -353,7 +330,7 @@ function createSeededMemoryDb(): MemoryDatabase {
     },
   ];
 
-  const receipts: IPaymentReceipt[] = [
+  const receipts = [
     {
       _id: 'rcp_1',
       receiptNumber: 'RCP-2026-0001',
@@ -374,7 +351,7 @@ function createSeededMemoryDb(): MemoryDatabase {
     },
   ];
 
-  const transactions: IWalletTransaction[] = [
+  const transactions = [
     {
       _id: 'txn_1',
       userId: demoCustomerId,
@@ -408,7 +385,7 @@ function createSeededMemoryDb(): MemoryDatabase {
     },
   ];
 
-  const notifications: INotification[] = [
+  const notifications = [
     {
       _id: 'ntf_1',
       userId: demoCustomerId,
@@ -435,7 +412,7 @@ function createSeededMemoryDb(): MemoryDatabase {
     },
   ];
 
-  const reviews: IReview[] = [
+  const reviews = [
     {
       _id: 'rev_1',
       bookingId: 'bkg_1',
@@ -465,58 +442,66 @@ function createSeededMemoryDb(): MemoryDatabase {
   };
 }
 
-const memoryDb: MemoryDatabase = createSeededMemoryDb();
+const memoryDb = createSeededMemoryDb();
 
-function docToObject<T>(doc: unknown): T {
-  if (!doc) return doc as T;
-  const obj = typeof (doc as { toObject?: () => Record<string, unknown> }).toObject === 'function'
-    ? (doc as { toObject: () => Record<string, unknown> }).toObject()
-    : (doc as Record<string, unknown>);
+function normalizeIsoTimestamp(value) {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'string') return value;
+  return undefined;
+}
+
+function docToObject(doc) {
+  if (!doc) return doc;
+  const obj = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+  const createdAt = normalizeIsoTimestamp(obj.createdAt);
+  const updatedAt = normalizeIsoTimestamp(obj.updatedAt);
   return {
     ...obj,
     _id: String(obj._id),
-  } as T;
+    ...(createdAt !== undefined ? { createdAt } : {}),
+    ...(updatedAt !== undefined ? { updatedAt } : {}),
+  };
 }
 
 export const dbStore = {
   // ---- USERS ----
-  async findUserByEmail(email: string): Promise<IUser | null> {
+  async findUserByEmail(email) {
     const normalized = email.trim().toLowerCase();
     if (isMongoConnected()) {
       const doc = await UserModel.findOne({ email: normalized });
-      return doc ? docToObject<IUser>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.users.find((u) => u.email.toLowerCase() === normalized);
     return found ? clone(found) : null;
   },
 
-  async findUserById(userId: string): Promise<IUser | null> {
+  async findUserById(userId) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(userId)) return null;
       const doc = await UserModel.findById(userId);
-      return doc ? docToObject<IUser>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.users.find((u) => u._id === userId);
     return found ? clone(found) : null;
   },
 
-  async countAdmins(): Promise<number> {
+  async countAdmins() {
     if (isMongoConnected()) {
       return UserModel.countDocuments({ role: 'admin' });
     }
     return memoryDb.users.filter((u) => u.role === 'admin').length;
   },
 
-  async createUser(input: Omit<IUser, '_id' | 'createdAt'>): Promise<IUser> {
+  async createUser(input) {
     if (isMongoConnected()) {
       const created = await UserModel.create(input);
-      return docToObject<IUser>(created);
+      return docToObject(created);
     }
     const exists = memoryDb.users.some((u) => u.email.toLowerCase() === input.email.toLowerCase());
     if (exists) {
       throw new Error('An account with this email already exists.');
     }
-    const user: IUser = {
+    const user = {
       ...input,
       _id: `usr_${crypto.randomUUID().slice(0, 8)}`,
       createdAt: nowIso(),
@@ -525,7 +510,7 @@ export const dbStore = {
     return clone(user);
   },
 
-  async updateUserWalletBalance(userId: string, newBalance: number): Promise<IUser | null> {
+  async updateUserWalletBalance(userId, newBalance) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(userId)) return null;
       const doc = await UserModel.findByIdAndUpdate(
@@ -533,7 +518,7 @@ export const dbStore = {
         { $set: { walletBalance: newBalance } },
         { new: true }
       );
-      return doc ? docToObject<IUser>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const idx = memoryDb.users.findIndex((u) => u._id === userId);
     if (idx === -1) return null;
@@ -541,13 +526,13 @@ export const dbStore = {
     return clone(memoryDb.users[idx]);
   },
 
-  async listUsers(filters?: { role?: UserRole; search?: string }): Promise<IUser[]> {
-    let users: IUser[];
+  async listUsers(filters) {
+    let users;
     if (isMongoConnected()) {
-      const query: Record<string, unknown> = {};
+      const query = {};
       if (filters?.role) query.role = filters.role;
       const docs = await UserModel.find(query).sort({ createdAt: -1 });
-      users = docs.map((d) => docToObject<IUser>(d));
+      users = docs.map((d) => docToObject(d));
     } else {
       users = clone(memoryDb.users).filter((u) => {
         if (filters?.role && u.role !== filters.role) return false;
@@ -569,7 +554,7 @@ export const dbStore = {
     return users;
   },
 
-  async updateUserActiveStatus(userId: string, isActive: boolean): Promise<IUser | null> {
+  async updateUserActiveStatus(userId, isActive) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(userId)) return null;
       const doc = await UserModel.findByIdAndUpdate(
@@ -577,7 +562,7 @@ export const dbStore = {
         { $set: { isActive } },
         { new: true }
       );
-      return doc ? docToObject<IUser>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const idx = memoryDb.users.findIndex((u) => u._id === userId);
     if (idx === -1) return null;
@@ -586,20 +571,15 @@ export const dbStore = {
   },
 
   // ---- PROVIDER PROFILES ----
-  async listProviders(filters?: {
-    verificationStatus?: VerificationStatus;
-    category?: string;
-    area?: string;
-    search?: string;
-  }): Promise<IProviderProfile[]> {
-    let items: IProviderProfile[];
+  async listProviders(filters) {
+    let items;
     if (isMongoConnected()) {
-      const query: Record<string, unknown> = {};
+      const query = {};
       if (filters?.verificationStatus) query.verificationStatus = filters.verificationStatus;
       if (filters?.category) query.category = filters.category;
       if (filters?.area) query.area = filters.area;
       const docs = await ProviderProfileModel.find(query).sort({ updatedAt: -1 });
-      items = docs.map((d) => docToObject<IProviderProfile>(d));
+      items = docs.map((d) => docToObject(d));
     } else {
       items = clone(memoryDb.providers).filter((p) => {
         if (filters?.verificationStatus && p.verificationStatus !== filters.verificationStatus) return false;
@@ -623,41 +603,38 @@ export const dbStore = {
     return items;
   },
 
-  async findProviderByUserId(userId: string): Promise<IProviderProfile | null> {
+  async findProviderByUserId(userId) {
     if (isMongoConnected()) {
       const doc = await ProviderProfileModel.findOne({ userId });
-      return doc ? docToObject<IProviderProfile>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.providers.find((p) => p.userId === userId);
     return found ? clone(found) : null;
   },
 
-  async findProviderById(id: string): Promise<IProviderProfile | null> {
+  async findProviderById(id) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(id)) return null;
       const doc = await ProviderProfileModel.findById(id);
-      return doc ? docToObject<IProviderProfile>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.providers.find((p) => p._id === id);
     return found ? clone(found) : null;
   },
 
-  async upsertProviderProfile(
-    userId: string,
-    payload: Omit<IProviderProfile, '_id' | 'userId' | 'createdAt' | 'updatedAt'>
-  ): Promise<IProviderProfile> {
+  async upsertProviderProfile(userId, payload) {
     if (isMongoConnected()) {
       const doc = await ProviderProfileModel.findOneAndUpdate(
         { userId },
         { $set: { ...payload, userId } },
         { upsert: true, new: true }
       );
-      return docToObject<IProviderProfile>(doc);
+      return docToObject(doc);
     }
     const idx = memoryDb.providers.findIndex((p) => p.userId === userId);
     const ts = nowIso();
     if (idx === -1) {
-      const created: IProviderProfile = {
+      const created = {
         ...payload,
         _id: `prv_${crypto.randomUUID().slice(0, 8)}`,
         userId,
@@ -675,12 +652,7 @@ export const dbStore = {
     return clone(memoryDb.providers[idx]);
   },
 
-  async reviewProviderProfile(
-    providerId: string,
-    status: 'verified' | 'rejected',
-    reviewNote: string,
-    reviewedBy: string
-  ): Promise<IProviderProfile | null> {
+  async reviewProviderProfile(providerId, status, reviewNote, reviewedBy) {
     const ts = nowIso();
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(providerId)) return null;
@@ -696,7 +668,7 @@ export const dbStore = {
         },
         { new: true }
       );
-      return doc ? docToObject<IProviderProfile>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const idx = memoryDb.providers.findIndex((p) => p._id === providerId);
     if (idx === -1) return null;
@@ -712,12 +684,12 @@ export const dbStore = {
   },
 
   // ---- BOOKINGS ----
-  async nextTrackingNumber(): Promise<string> {
+  async nextTrackingNumber() {
     if (isMongoConnected()) {
       const latest = await BookingModel.findOne()
         .sort({ trackingNumber: -1 })
         .select('trackingNumber')
-        .lean<{ trackingNumber?: string }>();
+        .lean();
       let nextSeq = (await BookingModel.countDocuments()) + 1;
       if (latest?.trackingNumber) {
         const match = latest.trackingNumber.match(/-(\d+)$/);
@@ -731,15 +703,13 @@ export const dbStore = {
     return formatTrackingNumber(memoryDb.bookingSeq);
   },
 
-  async createBooking(
-    input: Omit<IBooking, '_id' | 'createdAt' | 'updatedAt'>
-  ): Promise<IBooking> {
+  async createBooking(input) {
     if (isMongoConnected()) {
       const created = await BookingModel.create(input);
-      return docToObject<IBooking>(created);
+      return docToObject(created);
     }
     const ts = nowIso();
-    const booking: IBooking = {
+    const booking = {
       ...input,
       _id: `bkg_${crypto.randomUUID().slice(0, 8)}`,
       createdAt: ts,
@@ -749,21 +719,21 @@ export const dbStore = {
     return clone(booking);
   },
 
-  async findBookingById(bookingId: string): Promise<IBooking | null> {
+  async findBookingById(bookingId) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(bookingId)) return null;
       const doc = await BookingModel.findById(bookingId);
-      return doc ? docToObject<IBooking>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.bookings.find((b) => b._id === bookingId);
     return found ? clone(found) : null;
   },
 
-  async findBookingByTrackingNumber(trackingNumber: string): Promise<IBooking | null> {
+  async findBookingByTrackingNumber(trackingNumber) {
     const normalized = trackingNumber.trim().toUpperCase();
     if (isMongoConnected()) {
       const doc = await BookingModel.findOne({ trackingNumber: normalized });
-      return doc ? docToObject<IBooking>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.bookings.find(
       (b) => b.trackingNumber.toUpperCase() === normalized
@@ -771,19 +741,10 @@ export const dbStore = {
     return found ? clone(found) : null;
   },
 
-  async listBookings(filters?: {
-    customerId?: string;
-    providerId?: string;
-    status?: BookingStatus;
-    category?: string;
-    area?: string;
-    since?: string;
-    search?: string;
-    onlyOpenJobs?: boolean;
-  }): Promise<IBooking[]> {
-    let items: IBooking[];
+  async listBookings(filters) {
+    let items;
     if (isMongoConnected()) {
-      const query: Record<string, unknown> = {};
+      const query = {};
       if (filters?.customerId) query.customerId = filters.customerId;
       if (filters?.providerId) query.providerId = filters.providerId;
       if (filters?.status) query.status = filters.status;
@@ -797,7 +758,7 @@ export const dbStore = {
         query.updatedAt = { $gt: new Date(filters.since) };
       }
       const docs = await BookingModel.find(query).sort({ createdAt: -1 });
-      items = docs.map((d) => docToObject<IBooking>(d));
+      items = docs.map((d) => docToObject(d));
     } else {
       items = clone(memoryDb.bookings).filter((b) => {
         if (filters?.customerId && b.customerId !== filters.customerId) return false;
@@ -827,15 +788,10 @@ export const dbStore = {
     return items;
   },
 
-  async appendBookingStatus(
-    bookingId: string,
-    nextStatus: BookingStatus,
-    entry: IStatusHistoryEntry,
-    assignProvider?: { providerId: string; providerName: string }
-  ): Promise<IBooking | null> {
+  async appendBookingStatus(bookingId, nextStatus, entry, assignProvider) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(bookingId)) return null;
-      const update: Record<string, unknown> = {
+      const update = {
         $set: {
           status: nextStatus,
           ...(assignProvider ? assignProvider : {}),
@@ -849,13 +805,13 @@ export const dbStore = {
           { $inc: { completedJobs: 1 } }
         );
       }
-      return doc ? docToObject<IBooking>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
 
     const idx = memoryDb.bookings.findIndex((b) => b._id === bookingId);
     if (idx === -1) return null;
     const current = memoryDb.bookings[idx];
-    const updated: IBooking = {
+    const updated = {
       ...current,
       status: nextStatus,
       providerId: assignProvider ? assignProvider.providerId : current.providerId,
@@ -875,7 +831,7 @@ export const dbStore = {
     return clone(updated);
   },
 
-  async markBookingPaid(bookingId: string, paymentReceiptId: string): Promise<IBooking | null> {
+  async markBookingPaid(bookingId, paymentReceiptId) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(bookingId)) return null;
       const doc = await BookingModel.findByIdAndUpdate(
@@ -883,7 +839,7 @@ export const dbStore = {
         { $set: { paymentStatus: 'Paid', paymentReceiptId } },
         { new: true }
       );
-      return doc ? docToObject<IBooking>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const idx = memoryDb.bookings.findIndex((b) => b._id === bookingId);
     if (idx === -1) return null;
@@ -897,14 +853,12 @@ export const dbStore = {
   },
 
   // ---- NOTIFICATIONS ----
-  async createNotification(
-    input: Omit<INotification, '_id' | 'isRead' | 'createdAt'>
-  ): Promise<INotification> {
+  async createNotification(input) {
     if (isMongoConnected()) {
       const doc = await NotificationModel.create({ ...input, isRead: false });
-      return docToObject<INotification>(doc);
+      return docToObject(doc);
     }
-    const item: INotification = {
+    const item = {
       ...input,
       _id: `ntf_${crypto.randomUUID().slice(0, 8)}`,
       isRead: false,
@@ -914,19 +868,16 @@ export const dbStore = {
     return clone(item);
   },
 
-  async listNotifications(
-    userId: string,
-    since?: string
-  ): Promise<{ notifications: INotification[]; unreadCount: number }> {
+  async listNotifications(userId, since) {
     if (isMongoConnected()) {
-      const query: Record<string, unknown> = { userId };
+      const query = { userId };
       if (since) query.createdAt = { $gt: new Date(since) };
       const [docs, unreadCount] = await Promise.all([
         NotificationModel.find(query).sort({ createdAt: -1 }).limit(50),
         NotificationModel.countDocuments({ userId, isRead: false }),
       ]);
       return {
-        notifications: docs.map((d) => docToObject<INotification>(d)),
+        notifications: docs.map((d) => docToObject(d)),
         unreadCount,
       };
     }
@@ -940,7 +891,7 @@ export const dbStore = {
     };
   },
 
-  async markNotificationRead(userId: string, notificationId: string): Promise<INotification | null> {
+  async markNotificationRead(userId, notificationId) {
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(notificationId)) return null;
       const doc = await NotificationModel.findOneAndUpdate(
@@ -948,7 +899,7 @@ export const dbStore = {
         { $set: { isRead: true } },
         { new: true }
       );
-      return doc ? docToObject<INotification>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const idx = memoryDb.notifications.findIndex(
       (n) => n._id === notificationId && n.userId === userId
@@ -958,7 +909,7 @@ export const dbStore = {
     return clone(memoryDb.notifications[idx]);
   },
 
-  async markAllNotificationsRead(userId: string): Promise<void> {
+  async markAllNotificationsRead(userId) {
     if (isMongoConnected()) {
       await NotificationModel.updateMany({ userId, isRead: false }, { $set: { isRead: true } });
       return;
@@ -969,13 +920,10 @@ export const dbStore = {
   },
 
   // ---- WALLET & PAYMENT RECEIPTS ----
-  async findReceiptByIdempotencyKey(
-    customerId: string,
-    idempotencyKey: string
-  ): Promise<IPaymentReceipt | null> {
+  async findReceiptByIdempotencyKey(customerId, idempotencyKey) {
     if (isMongoConnected()) {
       const doc = await PaymentReceiptModel.findOne({ customerId, idempotencyKey });
-      return doc ? docToObject<IPaymentReceipt>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.receipts.find(
       (r) => r.customerId === customerId && r.idempotencyKey === idempotencyKey
@@ -983,12 +931,12 @@ export const dbStore = {
     return found ? clone(found) : null;
   },
 
-  async nextReceiptNumber(): Promise<string> {
+  async nextReceiptNumber() {
     if (isMongoConnected()) {
       const latest = await PaymentReceiptModel.findOne()
         .sort({ receiptNumber: -1 })
         .select('receiptNumber')
-        .lean<{ receiptNumber?: string }>();
+        .lean();
       let nextSeq = (await PaymentReceiptModel.countDocuments()) + 1;
       if (latest?.receiptNumber) {
         const match = latest.receiptNumber.match(/-(\d+)$/);
@@ -1002,14 +950,12 @@ export const dbStore = {
     return formatReceiptNumber(memoryDb.receiptSeq);
   },
 
-  async createPaymentReceipt(
-    input: Omit<IPaymentReceipt, '_id' | 'createdAt'>
-  ): Promise<IPaymentReceipt> {
+  async createPaymentReceipt(input) {
     if (isMongoConnected()) {
       const doc = await PaymentReceiptModel.create(input);
-      return docToObject<IPaymentReceipt>(doc);
+      return docToObject(doc);
     }
-    const receipt: IPaymentReceipt = {
+    const receipt = {
       ...input,
       _id: `rcp_${crypto.randomUUID().slice(0, 8)}`,
       createdAt: nowIso(),
@@ -1018,14 +964,12 @@ export const dbStore = {
     return clone(receipt);
   },
 
-  async createWalletTransaction(
-    input: Omit<IWalletTransaction, '_id' | 'createdAt'>
-  ): Promise<IWalletTransaction> {
+  async createWalletTransaction(input) {
     if (isMongoConnected()) {
       const doc = await WalletTransactionModel.create(input);
-      return docToObject<IWalletTransaction>(doc);
+      return docToObject(doc);
     }
-    const txn: IWalletTransaction = {
+    const txn = {
       ...input,
       _id: `txn_${crypto.randomUUID().slice(0, 8)}`,
       createdAt: nowIso(),
@@ -1034,11 +978,7 @@ export const dbStore = {
     return clone(txn);
   },
 
-  async getWalletOverview(userId: string, role: UserRole): Promise<{
-    balance: number;
-    transactions: IWalletTransaction[];
-    receipts: IPaymentReceipt[];
-  }> {
+  async getWalletOverview(userId, role) {
     const user = await this.findUserById(userId);
     const balance = user?.walletBalance ?? 0;
 
@@ -1055,8 +995,8 @@ export const dbStore = {
       ]);
       return {
         balance,
-        transactions: txnDocs.map((d) => docToObject<IWalletTransaction>(d)),
-        receipts: rcpDocs.map((d) => docToObject<IPaymentReceipt>(d)),
+        transactions: txnDocs.map((d) => docToObject(d)),
+        receipts: rcpDocs.map((d) => docToObject(d)),
       };
     }
 
@@ -1075,31 +1015,31 @@ export const dbStore = {
     return { balance, transactions, receipts };
   },
 
-  async listAllReceipts(): Promise<IPaymentReceipt[]> {
+  async listAllReceipts() {
     if (isMongoConnected()) {
       const docs = await PaymentReceiptModel.find().sort({ createdAt: -1 });
-      return docs.map((d) => docToObject<IPaymentReceipt>(d));
+      return docs.map((d) => docToObject(d));
     }
     return clone(memoryDb.receipts);
   },
 
   // ---- REVIEWS ----
-  async findReviewByBookingId(bookingId: string): Promise<IReview | null> {
+  async findReviewByBookingId(bookingId) {
     if (isMongoConnected()) {
       const doc = await ReviewModel.findOne({ bookingId });
-      return doc ? docToObject<IReview>(doc) : null;
+      return doc ? docToObject(doc) : null;
     }
     const found = memoryDb.reviews.find((r) => r.bookingId === bookingId);
     return found ? clone(found) : null;
   },
 
-  async listReviews(filters?: { providerId?: string; customerId?: string }): Promise<IReview[]> {
+  async listReviews(filters) {
     if (isMongoConnected()) {
-      const query: Record<string, unknown> = {};
+      const query = {};
       if (filters?.providerId) query.providerId = filters.providerId;
       if (filters?.customerId) query.customerId = filters.customerId;
       const docs = await ReviewModel.find(query).sort({ createdAt: -1 });
-      return docs.map((d) => docToObject<IReview>(d));
+      return docs.map((d) => docToObject(d));
     }
     return clone(memoryDb.reviews)
       .filter((r) => {
@@ -1110,13 +1050,11 @@ export const dbStore = {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
-  async createReview(
-    input: Omit<IReview, '_id' | 'createdAt' | 'updatedAt'>
-  ): Promise<IReview> {
-    let created: IReview;
+  async createReview(input) {
+    let created;
     if (isMongoConnected()) {
       const doc = await ReviewModel.create(input);
-      created = docToObject<IReview>(doc);
+      created = docToObject(doc);
     } else {
       const ts = nowIso();
       created = {
@@ -1134,12 +1072,12 @@ export const dbStore = {
     return created;
   },
 
-  async deleteReview(reviewId: string): Promise<IReview | null> {
-    let removed: IReview | null = null;
+  async deleteReview(reviewId) {
+    let removed = null;
     if (isMongoConnected()) {
       if (!mongoose.isValidObjectId(reviewId)) return null;
       const doc = await ReviewModel.findByIdAndDelete(reviewId);
-      removed = doc ? docToObject<IReview>(doc) : null;
+      removed = doc ? docToObject(doc) : null;
     } else {
       const idx = memoryDb.reviews.findIndex((r) => r._id === reviewId);
       if (idx !== -1) {
@@ -1152,7 +1090,7 @@ export const dbStore = {
     return removed ? clone(removed) : null;
   },
 
-  async recalculateProviderRating(providerUserId: string): Promise<void> {
+  async recalculateProviderRating(providerUserId) {
     const providerReviews = await this.listReviews({ providerId: providerUserId });
     const avg =
       providerReviews.length > 0

@@ -1,5 +1,3 @@
-import type { BookingStatus, UserRole } from '../models/schemas.ts';
-
 export const SERVICE_CATEGORIES = [
   'AC & HVAC',
   'Electrical',
@@ -7,7 +5,7 @@ export const SERVICE_CATEGORIES = [
   'Appliance Repair',
   'Carpentry',
   'Home Cleaning',
-] as const;
+];
 
 export const SERVICE_AREAS = [
   'Gulberg',
@@ -17,9 +15,9 @@ export const SERVICE_AREAS = [
   'Bahria Town',
   'Clifton',
   'F-7 / F-8',
-] as const;
+];
 
-export const BOOKING_STATUSES: BookingStatus[] = [
+export const BOOKING_STATUSES = [
   'Requested',
   'Accepted',
   'On the way',
@@ -29,10 +27,7 @@ export const BOOKING_STATUSES: BookingStatus[] = [
 ];
 
 // Allowed state transitions enforced on the backend before any booking update
-export const ALLOWED_STATUS_TRANSITIONS: Record<
-  BookingStatus,
-  Array<{ to: BookingStatus; roles: UserRole[] }>
-> = {
+export const ALLOWED_STATUS_TRANSITIONS = {
   Requested: [
     { to: 'Accepted', roles: ['provider'] },
     { to: 'Cancelled', roles: ['customer', 'admin'] },
@@ -53,12 +48,12 @@ export const ALLOWED_STATUS_TRANSITIONS: Record<
   Cancelled: [],
 };
 
-export function formatTrackingNumber(seq: number): string {
+export function formatTrackingNumber(seq) {
   const year = new Date().getFullYear();
   return `SH-${year}-${String(seq).padStart(4, '0')}`;
 }
 
-export function formatReceiptNumber(seq: number): string {
+export function formatReceiptNumber(seq) {
   const year = new Date().getFullYear();
   return `RCP-${year}-${String(seq).padStart(4, '0')}`;
 }

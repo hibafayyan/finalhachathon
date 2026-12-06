@@ -1,26 +1,13 @@
-import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.ts';
-import type { UserRole } from '../models/schemas.ts';
+import { env } from '../config/env.js';
 
-export interface AuthUserPayload {
-  userId: string;
-  role: UserRole;
-  email: string;
-  name: string;
-}
-
-export interface AuthenticatedRequest extends Request {
-  user?: AuthUserPayload;
-}
-
-export function signToken(payload: AuthUserPayload): string {
+export function signToken(payload) {
   return jwt.sign(payload, env.jwtSecret, {
-    expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'],
+    expiresIn: env.jwtExpiresIn,
   });
 }
 
-export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Authentication required. Missing Bearer token.' });
@@ -34,7 +21,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   }
 
   try {
-    const decoded = jwt.verify(token, env.jwtSecret) as AuthUserPayload;
+    const decoded = jwt.verify(token, env.jwtSecret);
     if (!decoded?.userId || !decoded?.role) {
       res.status(401).json({ error: 'Invalid authentication token.' });
       return;
@@ -46,8 +33,8 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   }
 }
 
-export function authorize(...allowedRoles: UserRole[]) {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+export function authorize(...allowedRoles) {
+  return (req, res, next) => {
     if (!req.user) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
