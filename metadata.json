@@ -1,0 +1,6 @@
+{
+  "name": "Sahulat",
+  "description": "Trusted urban home & technical services platform with verified providers, booking tracking, Smart Polling notifications, simulated Sahulat Wallet, and admin analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
